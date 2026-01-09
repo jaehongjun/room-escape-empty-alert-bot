@@ -32,7 +32,9 @@ def check_availability(target_date, theme_num, zizum_num):
 
     try:
         # Added verify=False to bypass SSL certificate verification error
-        response = requests.post(url, headers=headers, data=data, verify=False)
+        # Added timeout=5 to prevent hanging
+        # Added proxies=None to bypass local proxy errors (WinError 10061)
+        response = requests.post(url, headers=headers, data=data, verify=False, timeout=5, proxies={"http": None, "https": None})
         response.raise_for_status()
         
         result_json = response.json()

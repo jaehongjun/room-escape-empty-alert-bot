@@ -25,7 +25,8 @@ def get_status():
     return jsonify({
         "is_running": scheduler.is_running,
         "logs": scheduler.get_logs(),
-        "targets": scheduler.targets
+        "targets": scheduler.targets,
+        "time_range": scheduler.time_range
     })
 
 @app.route('/api/start', methods=['POST'])
@@ -43,15 +44,14 @@ def update_config():
     """
     Expects JSON:
     {
-        "targets": [
-            {"date": "2026-01-09", "theme": "48", "branch": "14"},
-            ...
-        ]
+        "targets": [...],
+        "time_range": {"start": "09:00", "end": "22:00"}
     }
     """
     data = request.json
     new_targets = data.get('targets', [])
-    scheduler.update_targets(new_targets)
+    new_range = data.get('time_range', None)
+    scheduler.update_settings(new_targets, new_range)
     return jsonify({"status": "updated", "count": len(new_targets)})
 
 if __name__ == '__main__':

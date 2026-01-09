@@ -133,6 +133,33 @@
             margin-top: 10px;
             line-height: 1.4;
         }
+        /* Badges */
+        .badge-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 5px;
+        }
+        .badge {
+            background-color: #007bff;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+        }
+        .badge .remove-btn {
+            margin-left: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            color: #ffcccc;
+        }
+        .badge .remove-btn:hover { color: white; }
+
+        .input-row { display: flex; gap: 10px; }
+        .btn-add { background-color: #6c757d; color: white; border: none; padding: 0 15px; border-radius: 4px; cursor: pointer; }
+
     </style>
 </head>
 <body>
@@ -149,8 +176,22 @@
             <h2>Configuration</h2>
             
             <div class="form-group">
-                <label>Target Date</label>
-                <input type="date" id="target-date">
+                <label>Target Dates (여러 날짜 추가 가능)</label>
+                <div class="input-row">
+                    <input type="date" id="date-input">
+                    <button class="btn-add" onclick="addDate()">추가</button>
+                </div>
+                <div id="date-list" class="badge-container"></div>
+            </div>
+
+            <div class="form-group">
+                <label>Time Range (원하는 시간대 설정)</label>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <input type="time" id="start-time" value="00:00" style="background: #3d3d3d; border: 1px solid #555; color: white; border-radius: 4px; padding: 8px;">
+                    <span>~</span>
+                    <input type="time" id="end-time" value="23:59" style="background: #3d3d3d; border: 1px solid #555; color: white; border-radius: 4px; padding: 8px;">
+                </div>
+                <small style="color: #aaa; font-size: 0.8em;">* 설정한 시간대 <strong>사이</strong>의 빈자리만 알림을 보냅니다.</small>
             </div>
 
             <div id="branch-container">
@@ -210,9 +251,21 @@
 
                 const header = document.createElement('div');
                 header.className = 'branch-header';
-                // Improve header layout
-                header.innerHTML = `<span>${branchName}</span> <span style="font-size:0.8em; color:#888;">${themeKeys.length}개 테마</span>`;
-                header.onclick = () => section.querySelector('.branch-content').classList.toggle('active');
+                // Modified header to include a "select all" checkbox
+                header.innerHTML = `
+                    <label style="display:flex; align-items:center; cursor:pointer; flex-grow: 1;">
+                        <input type="checkbox" onchange="toggleBranch('${branchId}', this.checked)" style="margin-right: 8px; transform: scale(1.2);">
+                        ${branchName}
+                    </label>
+                    <span style="font-size:0.8em; color:#888;">${themeKeys.length}개 테마</span>
+                `;
+                // Keep the click handler for expanding/collapsing the content
+                header.onclick = (event) => {
+                    // Prevent toggling content when checkbox is clicked
+                    if (event.target.type !== 'checkbox') {
+                        section.querySelector('.branch-content').classList.toggle('active');
+                    }
+                };
 
                 const content = document.createElement('div');
                 content.className = 'branch-content';
@@ -249,40 +302,85 @@
             });
             
             // Set default date to today
-            document.getElementById('target-date').valueAsDate = new Date();
+            // document.getElementById('target-date').valueAsDate = new Date();
+        }
+
+        let selectedDates = [];
+
+        function addDate() {
+            const input = document.getElementById('date-input');
+            const dateVal = input.value;
+            if (!dateVal) return;
+            
+            if (!selectedDates.includes(dateVal)) {
+                selectedDates.push(dateVal);
+                selectedDates.sort();
+                renderDates();
+            }
+            input.value = ''; // Clear input
+        }
+
+        function removeDate(date) {
+            selectedDates = selectedDates.filter(d => d !== date);
+            renderDates();
+        }
+
+        function renderDates() {
+            const container = document.getElementById('date-list');
+            container.innerHTML = '';
+            selectedDates.forEach(date => {
+                const badge = document.createElement('div');
+                badge.className = 'badge';
+                badge.innerHTML = `${date} <span class="remove-btn" onclick="removeDate('${date}')">x</span>`;
+                container.appendChild(badge);
+            });
         }
 
         async function updateConfig() {
-            const date = document.getElementById('target-date').value;
-            if (!date) { alert("날짜를 선택해주세요."); return; }
+            if (selectedDates.length === 0) { alert("날짜를 최소 하나 이상 추가해주세요."); return; }
+
+            // Collect time range
+            const startTime = document.getElementById('start-time').value;
+            const endTime = document.getElementById('end-time').value;
+
+            if (!startTime || !endTime) { alert("시간대를 설정해주세요."); return; }
 
             // Collect all checked boxes
             const checkboxes = document.querySelectorAll('input[type="checkbox"]:checked');
             const targets = [];
-            const summary = [];
-
-            checkboxes.forEach(cb => {
-                targets.push({
-                    date: date,
-                    theme: cb.value,
-                    branch: cb.dataset.branch
+            
+            // Cartesian product: Dates x Checked Themes
+            selectedDates.forEach(date => {
+                checkboxes.forEach(cb => {
+                    targets.push({
+                        date: date,
+                        theme: cb.value,
+                        branch: cb.dataset.branch
+                    });
                 });
-                const branchName = BRANCH_NAMES_KO[cb.dataset.branch] || cb.dataset.branch;
-                summary.push(`${cb.dataset.themeName} (${branchName})`);
             });
 
-            if (targets.length === 0) { alert("최소한 하나의 테마를 선택해주세요."); return; }
+            if (checkboxes.length === 0) { alert("최소한 하나의 테마를 선택해주세요."); return; }
 
             try {
                 const res = await fetch('/api/config', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({targets: targets})
+                    body: JSON.stringify({
+                        targets: targets,
+                        time_range: { start: startTime, end: endTime }
+                    })
                 });
                 const result = await res.json();
                 
-                document.getElementById('selected-summary').innerText = `총 ${result.count}개 테마 감시 중 (${date}):\n` + summary.join(', ');
-                alert(`설정 완료! ${result.count}개 테마를 모니터링합니다.`);
+                const themeCount = checkboxes.length;
+                const dateCount = selectedDates.length;
+                
+                document.getElementById('selected-summary').innerText = 
+                    `설정 완료: 날짜 ${dateCount}개 x 테마 ${themeCount}개 = 총 ${result.count}개 타겟 감시 중.\n` + 
+                    `시간대: ${startTime} ~ ${endTime}`;
+                
+                alert(`설정 업데이트 완료!`);
             } catch (e) {
                 alert("설정 업데이트 실패");
             }

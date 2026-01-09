@@ -1,0 +1,105 @@
+import schedule
+import time
+import threading
+import collections
+from datetime import datetime
+from checker import check_availability
+from notification import send_notification
+from constants import get_theme_name, get_branch_name
+
+class SchedulerService:
+    def __init__(self):
+        self.is_running = False
+        self.thread = None
+        self.targets = [] # List of {'date': 'YYYY-MM-DD', 'theme': 'ID', 'branch': 'ID'}
+        self.logs = collections.deque(maxlen=50) # Keep last 50 logs
+        self.lock = threading.Lock()
+
+    def log(self, message):
+        timestamp = datetime.now().strftime("%H:%M:%S")
+        entry = f"[{timestamp}] {message}"
+        print(entry) # Print to console as well
+        with self.lock:
+            self.logs.append(entry)
+
+    def get_logs(self):
+        with self.lock:
+            return list(self.logs)
+
+    def update_targets(self, new_targets):
+        """
+        new_targets: list of dicts with keys 'date', 'theme', 'branch'
+        """
+        with self.lock:
+            self.targets = new_targets
+        self.log(f"Config updated: Monitoring {len(new_targets)} targets")
+
+    def job(self):
+        with self.lock:
+            current_targets = list(self.targets)
+        
+        if not current_targets:
+            self.log("No targets configured. Waiting...")
+            return
+
+        for target in current_targets:
+            if not self.is_running: break
+            
+            t_date = target['date']
+            t_theme = target['theme']
+            t_branch = target['branch']
+            
+            friendly_branch = get_branch_name(t_branch)
+            friendly_theme = get_theme_name(t_theme)
+            
+            self.log(f"Checking {t_date} | {friendly_branch} - {friendly_theme}...")
+            
+            available_slots = check_availability(t_date, t_theme, t_branch)
+            
+            if available_slots:
+                msg = f"📢 *Empty Seats Found!* \nDate: {t_date}\nBranch: {friendly_branch}\nTheme: {friendly_theme}\n"
+                for slot in available_slots:
+                    msg += f"- {slot}\n"
+                msg += f"\n<https://keyescape.com/web/home.php|Book Now>"
+                
+                send_notification(msg)
+                self.log(f"FOUND SEATS! Notification sent for {friendly_theme}")
+            
+            time.sleep(1) # Small delay between checks to be polite
+
+    def _run(self):
+        # Clear existing jobs
+        schedule.clear()
+        # Register job - checking every 30 seconds for the entire batch
+        # Note: If batch is large, 30s might be too frequent. 
+        # For now, we run the 'job' function which iterates ALL targets once.
+        schedule.every(30).seconds.do(self.job)
+        
+        # Run once immediately
+        self.job()
+        
+        while self.is_running:
+            schedule.run_pending()
+            time.sleep(1)
+
+    def start(self):
+        if self.is_running:
+            self.log("Scheduler is already running.")
+            return
+        
+        self.is_running = True
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+        self.log("Scheduler started.")
+
+    def stop(self):
+        if not self.is_running:
+            return
+        
+        self.is_running = False
+        if self.thread:
+            self.thread.join(timeout=2)
+        self.log("Scheduler stopped.")
+
+# Singleton instance
+scheduler = SchedulerService()

@@ -63,6 +63,41 @@ THEMES_BY_BRANCH = {
     "23": ["TUTU_ADVENTURE", "GWEROK", "AYAKO"]
 }
 
+# Korean Display Names for UI
+BRANCH_KO = {
+    "3": "강남점",
+    "14": "강남 더오름",
+    "16": "우주라이크",
+    "18": "메모리 컴퍼니",
+    "19": "로그인1",
+    "20": "로그인2",
+    "22": "스테이션",
+    "23": "후즈데어"
+}
+
+THEME_KO = {
+    "48": "네드",
+    "51": "엔젤리오",
+    "5": "월야애담",
+    "6": "살랑살랑연구소",
+    "7": "그카지말라캤자나",
+    "55": "US",
+    "56": "WANNA GO HOME",
+    "57": "FILM BY EDDY",
+    "58": "FILM BY STEVE",
+    "59": "FILM BY BOB",
+    "60": "머니머니패키지",
+    "63": "FOR FREE",
+    "61": "BACK TO THE SCENE+",
+    "64": "A GENTLE MONDAY",
+    "65": "머니머니 부동산",
+    "66": "내 방",
+    "67": "Nostalgia Vista",
+    "69": "투투 어드벤쳐",
+    "70": "괴록",
+    "71": "AYAKO"
+}
+
 def get_zizum_id(value):
     """Returns the ID if value is a known name, else returns value as is."""
     return BRANCHES.get(value.upper(), value)
@@ -73,6 +108,10 @@ def get_theme_id(value):
 
 def get_branch_name(id):
     """Reverse lookup for logging"""
+    # Prefer Korean name if available
+    if str(id) in BRANCH_KO:
+        return BRANCH_KO[str(id)]
+        
     for name, bid in BRANCHES.items():
         if str(bid) == str(id):
             return name
@@ -80,6 +119,10 @@ def get_branch_name(id):
 
 def get_theme_name(id):
     """Reverse lookup for logging"""
+    # Prefer Korean name if available
+    if str(id) in THEME_KO:
+        return THEME_KO[str(id)]
+
     for name, tid in THEMES.items():
         if str(tid) == str(id):
             return name

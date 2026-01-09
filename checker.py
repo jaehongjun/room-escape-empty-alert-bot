@@ -39,12 +39,19 @@ def check_availability(target_date, theme_num, zizum_num):
         
         available_slots = []
         if result_json.get("status"):
+            # DEBUG: Print the first item to see what it looks like
+            if result_json.get("data"):
+                print(f"[DEBUG] Raw Item 0: {result_json.get('data')[0]}")
+            
             for item in result_json.get("data", []):
                 # Check for availability. 
-                # Based on user data, everything was 'N'. 
-                # We assume if 'sale_ck' is 'Y' OR 'enable' is 'Y' it might be open.
-                # Or simply, if it exists in the list? No, the list shows all times.
-                # Usually 'sale_ck'="Y" means "Booking Available". 
+                # DEBUG: Print items that have ANY 'Y' or different status
+                # If sale_ck is 'Y', it's definitely open.
+                # Sometimes 'sale_ck' is 'N' but 'enable' is 'Y'? or 'sale_doc' changes?
+                
+                # Check ALL items for now to find the pattern
+                # print(f"[DEBUG] {item['hh']}:{item['mm']} -> sale_ck={item.get('sale_ck')}, enable={item.get('enable')}")
+
                 if item.get("sale_ck") == "Y" or item.get("enable") == "Y":
                     slot_info = f"{item['hh']}:{item['mm']} (Theme: {item['theme_num']})"
                     available_slots.append(slot_info)
